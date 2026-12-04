@@ -669,37 +669,35 @@ function deleteRevisionCard(event, id) {
 /**
  * Calculates strict day differences, dropping time components.
  */
+function parseLocalDate(dateString) {
+    const [year, month, day] = dateString.split('-').map(Number);
+    return new Date(year, month - 1, day);
+}
+
+function startOfLocalDay(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function addCalendarDays(date, days) {
+    const result = startOfLocalDay(date);
+    result.setDate(result.getDate() + days);
+    return result;
+}
+
+function getCalendarDaysBetween(startDate, endDate) {
+    const startDay = Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+    const endDay = Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+    return Math.round((endDay - startDay) / (1000 * 60 * 60 * 24));
+}
+
 function calculateDaysDifference(dateString1, dateString2) {
-    const d1 = new Date(dateString1);
-    d1.setHours(0, 0, 0, 0);
-
-    const d2 = new Date(dateString2);
-    d2.setHours(0, 0, 0, 0);
-
-    const diffTime = Math.abs(d2 - d1);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    // Return negative if d1 (read date) is logically ahead of d2 (today),
-    // though generally d2 > d1 (read date is in past)
-    if (d1 > d2) return -diffDays;
-    return diffDays;
+    return getCalendarDaysBetween(parseLocalDate(dateString1), parseLocalDate(dateString2));
 }
 
 // 2-4-7 Logic Engine
 function getRevisionsDueToday() {
-    const todayDate = new Date();
-    todayDate.setHours(0, 0, 0, 0); // Normalize today's date to start of day
+    const todayDate = startOfLocalDay(new Date());
     const dueToday = [];
-
-    // Helper to calculate days difference between two Date objects
-    const getDaysDifference = (date1, date2) => {
-        const d1 = new Date(date1);
-        d1.setHours(0, 0, 0, 0);
-        const d2 = new Date(date2);
-        d2.setHours(0, 0, 0, 0);
-        const diffTime = Math.abs(d2.getTime() - d1.getTime());
-        return Math.round(diffTime / (1000 * 60 * 60 * 24));
-    };
 
     studySessions.filter(s => !s.deleted).forEach(session => {
         // Migrate legacy boolean structure if necessary
@@ -709,8 +707,7 @@ function getRevisionsDueToday() {
 
         if (rev2.done && rev4.done && rev7.done) return; // All revisions completed
 
-        const baseDate = new Date(session.dateRead);
-        baseDate.setHours(0, 0, 0, 0);
+        const baseDate = parseLocalDate(session.dateRead);
 
         // Determine which revision is next due and calculate its target date
         let targetRevisionType = '';
@@ -721,7 +718,7 @@ function getRevisionsDueToday() {
             targetRevisionType = 'rev2';
             targetRevisionLabel = '2-Day Revision';
             referenceDate = baseDate; // Count 2 days from original read date
-            const daysDiff = getDaysDifference(referenceDate, todayDate);
+            const daysDiff = getCalendarDaysBetween(referenceDate, todayDate);
             if (daysDiff >= 2) {
                 dueToday.push({ ...session, revisionType: targetRevisionType, revisionLabel: targetRevisionLabel, daysOverdue: daysDiff - 2 });
             }
@@ -729,9 +726,8 @@ function getRevisionsDueToday() {
             targetRevisionType = 'rev4';
             targetRevisionLabel = '4-Day Revision';
             // Count 4 days from when rev2 was completed. If no completedAt (legacy), use baseDate + 2 days.
-            referenceDate = rev2.completedAt ? new Date(rev2.completedAt) : new Date(baseDate.getTime() + (2 * 24 * 60 * 60 * 1000));
-            referenceDate.setHours(0, 0, 0, 0);
-            const daysDiff = getDaysDifference(referenceDate, todayDate);
+            referenceDate = rev2.completedAt ? startOfLocalDay(new Date(rev2.completedAt)) : addCalendarDays(baseDate, 2);
+            const daysDiff = getCalendarDaysBetween(referenceDate, todayDate);
             if (daysDiff >= 4) {
                 dueToday.push({ ...session, revisionType: targetRevisionType, revisionLabel: targetRevisionLabel, daysOverdue: daysDiff - 4 });
             }
@@ -739,9 +735,8 @@ function getRevisionsDueToday() {
             targetRevisionType = 'rev7';
             targetRevisionLabel = '7-Day Revision';
             // Count 7 days from when rev4 was completed. If no completedAt (legacy), use baseDate + 6 days.
-            referenceDate = rev4.completedAt ? new Date(rev4.completedAt) : new Date(baseDate.getTime() + ((2 + 4) * 24 * 60 * 60 * 1000));
-            referenceDate.setHours(0, 0, 0, 0);
-            const daysDiff = getDaysDifference(referenceDate, todayDate);
+            referenceDate = rev4.completedAt ? startOfLocalDay(new Date(rev4.completedAt)) : addCalendarDays(baseDate, 6);
+            const daysDiff = getCalendarDaysBetween(referenceDate, todayDate);
             if (daysDiff >= 7) {
                 dueToday.push({ ...session, revisionType: targetRevisionType, revisionLabel: targetRevisionLabel, daysOverdue: daysDiff - 7 });
             }
@@ -982,32 +977,27 @@ function renderTableView() {
                 `;
             } else {
                 // Calculate pending predictive due date
-                const baseDate = new Date(session.dateRead);
-                baseDate.setHours(0, 0, 0, 0);
+                const baseDate = parseLocalDate(session.dateRead);
                 const rev2 = typeof session.revisions.rev2 === 'boolean' ? { done: session.revisions.rev2, completedAt: null } : session.revisions.rev2;
                 const rev4 = typeof session.revisions.rev4 === 'boolean' ? { done: session.revisions.rev4, completedAt: null } : session.revisions.rev4;
 
                 let dueDate = null;
                 if (revType === 'rev2') {
-                    dueDate = new Date(baseDate.getTime() + (2 * 24 * 60 * 60 * 1000));
+                    dueDate = addCalendarDays(baseDate, 2);
                 } else if (revType === 'rev4') {
-                    const refDate = (rev2.done && rev2.completedAt) ? new Date(rev2.completedAt) : new Date(baseDate.getTime() + (2 * 24 * 60 * 60 * 1000));
-                    refDate.setHours(0, 0, 0, 0);
-                    dueDate = new Date(refDate.getTime() + (4 * 24 * 60 * 60 * 1000));
+                    const refDate = (rev2.done && rev2.completedAt) ? startOfLocalDay(new Date(rev2.completedAt)) : addCalendarDays(baseDate, 2);
+                    dueDate = addCalendarDays(refDate, 4);
                 } else if (revType === 'rev7') {
                     let refDate;
                     if (rev4.done && rev4.completedAt) {
-                        refDate = new Date(rev4.completedAt);
-                        refDate.setHours(0, 0, 0, 0);
-                        dueDate = new Date(refDate.getTime() + (7 * 24 * 60 * 60 * 1000));
+                        refDate = startOfLocalDay(new Date(rev4.completedAt));
+                        dueDate = addCalendarDays(refDate, 7);
                     } else if (rev2.done && rev2.completedAt) {
-                        refDate = new Date(rev2.completedAt);
-                        refDate.setHours(0, 0, 0, 0);
-                        dueDate = new Date(refDate.getTime() + (11 * 24 * 60 * 60 * 1000)); // 4+7
+                        refDate = startOfLocalDay(new Date(rev2.completedAt));
+                        dueDate = addCalendarDays(refDate, 11); // 4+7
                     } else {
-                        refDate = new Date(baseDate.getTime() + (6 * 24 * 60 * 60 * 1000));
-                        refDate.setHours(0, 0, 0, 0);
-                        dueDate = new Date(refDate.getTime() + (7 * 24 * 60 * 60 * 1000));
+                        refDate = addCalendarDays(baseDate, 6);
+                        dueDate = addCalendarDays(refDate, 7);
                     }
                 }
 

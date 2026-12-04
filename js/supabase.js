@@ -76,11 +76,24 @@ const authFallbackTimer = setTimeout(() => {
     }
 }, 2500);
 
+function scheduleInitialCloudSync(session) {
+    setTimeout(() => {
+        if (currentSession?.user.id !== session.user.id) return;
+        syncDataWithCloud(true)
+            .catch(error => console.error('Initial cloud sync failed:', error))
+            .finally(() => {
+                if (currentSession?.user.id === session.user.id) {
+                    setupRealtimeSubscription(session.user.id);
+                }
+            });
+    }, 0);
+}
+
 if (supabaseClient) {
     // onAuthStateChange is the SINGLE source of truth for auth state.
     // Supabase v2 guarantees it fires once on page load with event 'INITIAL_SESSION'.
     // We do NOT call getSession() separately — that caused the race condition / random logouts.
-    supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    supabaseClient.auth.onAuthStateChange((event, session) => {
         clearTimeout(authFallbackTimer); // Auth resolved — cancel the failsafe
 
         const prevSession = currentSession;
@@ -91,8 +104,7 @@ if (supabaseClient) {
             resolveAuthUI(!!session);
             loadUserAvatarAndName(session);
             if (session) {
-                await syncDataWithCloud(true);
-                setupRealtimeSubscription(session.user.id);
+                scheduleInitialCloudSync(session);
             } else if (!isAppInitialized) {
                 // Not signed in — show login gate (already handled by resolveAuthUI → updateAuthUI)
                 // Still initialize app so offline/local data works if they close the gate
@@ -105,8 +117,7 @@ if (supabaseClient) {
             resolveAuthUI(true);
             loadUserAvatarAndName(session);
             if (!prevSession) {
-                await syncDataWithCloud(true);
-                setupRealtimeSubscription(session.user.id);
+                scheduleInitialCloudSync(session);
             }
         } else if (event === 'SIGNED_OUT') {
             resolveAuthUI(false);
@@ -117,9 +128,12 @@ if (supabaseClient) {
         }
     });
 } else {
-    // Supabase CDN failed to load — bypass login gate and boot app from local data
+    // Supabase is unavailable — bypass login gate and boot from local data
     clearTimeout(authFallbackTimer);
-    console.warn('⚠️ Supabase unavailable. Booting in offline mode.');
+    const unavailableReason = window.supabase
+        ? 'Supabase runtime configuration is missing. Set SUPABASE_URL and SUPABASE_ANON_KEY in js/env.js.'
+        : 'Supabase CDN failed to load.';
+    console.warn(`⚠️ ${unavailableReason} Booting in offline mode.`);
     const loader = document.getElementById('authLoader');
     if (loader) loader.style.display = 'none';
     const gate = document.getElementById('loginGate');
@@ -378,7 +392,7 @@ if (btnGoogleSignIn) {
             const { data, error } = await supabaseClient.auth.signInWithOAuth({
                 provider: 'google',
                 options: {
-                    redirectTo: window.location.origin
+                    redirectTo: `${window.location.origin}${window.location.pathname}`
                 }
             });
             if (error) throw error;

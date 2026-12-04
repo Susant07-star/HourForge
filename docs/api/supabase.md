@@ -7,6 +7,7 @@ Supabase provides the **Auth**, **PostgreSQL Backend**, and **Realtime Sync** la
 - **Provider**: Google OAuth (Primary) / Email (Secondary).
 - **Session Duration**: 30 days (JWT-based).
 - **Local Cache**: The access token is stored in `localStorage` for offline session persistence.
+- **Redirect URL**: OAuth returns to the current app path, including the `/HourForge/` path on GitHub Pages. Add the exact deployed app URL and local development URL to Supabase Auth's allowed redirect URLs.
 
 ## 3. Database Schema (Required Tables)
 

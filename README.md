@@ -107,6 +107,10 @@ cd HourForge
 Copy the values from `.env` into the object in `js/env.js` before enabling
 Supabase locally. The checked-in `js/env.js` is intentionally empty, so the
 app falls back to offline mode when runtime configuration is unavailable.
+GitHub Pages does not read `.env`; provide the Supabase project URL and
+publishable (or legacy `anon`) key in the deployed runtime configuration.
+Also add the full app URL, including `/HourForge/`, to Supabase Auth's allowed
+redirect URLs so Google sign-in returns to the app instead of the domain root.
 Never put a Groq, Supabase service-role, or other private server key in
 browser-delivered files. Groq keys are entered by each user and stored only
 in that browser's local storage.
