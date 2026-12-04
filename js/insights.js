@@ -21,6 +21,7 @@ async function disconnectBackup() {
     document.getElementById('btnDisconnectBackup').style.display = 'none';
     showToast('Auto-backup folder disconnected', 'info');
 };
+document.getElementById('btnDisconnectBackup').addEventListener('click', disconnectBackup);
 
 
 // --- AI Insights (per-date storage, capped at 30 days) ---

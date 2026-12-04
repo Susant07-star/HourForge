@@ -15,8 +15,7 @@ HourForge is a **Vanilla JS Single Page Application (SPA)** with Progressive Web
 - `css/`: Directory containing logically split CSS files. Key modules include `variables.css` (themes), `layout.css`, `dashboard.css`, and `pomodoro.css`.
 - `js/`: Directory containing logically split JS files instead of a single monolith.
   - `config.js`: Profile and dynamic theme config.
-  - `utils.js`: Toast notifications and utilities.
-  - `store.js`: Offline IndexedDB wrapper, local arrays.
+  - `store.js`: Global app state and offline IndexedDB wrapper.
   - `supabase.js`: Cloud DB Sync and Realtime functionality.
   - `ui.js`: Touch swipe navigator and mobile features.
   - `timeTracker.js`: Logic for study hour history and the `addTimeLogEntry` core API.
@@ -50,7 +49,7 @@ We use a function called `deepMergeArrays()` in `script.js`.
 Instead of a monolithic `script.js`, logic is distributed chronologically evaluated chunks:
 
 1. **`js/config.js`**: Setup & Initialization: Sentry error tracking, Profile defaults, color generation.
-2. **`js/utils.js` & `js/store.js`**: Global Helper Functions, Data Retrievals, IndexedDB helper (`idb`).
+2. **`js/store.js`**: Global app state, local storage data, and the IndexedDB helper (`idb`).
 3. **`js/supabase.js`**: Supabase Auth & Sync: `onAuthStateChange` listeners, `syncDataWithCloud()`.
 4. **`js/ui.js`**: Mobile Navigation (Swipe Logic): Custom Instagram-style horizontal swipe.
 5. **`js/dashboard.js`**: Core Logic (CRUD) for dashboard view rendering, exam dates.

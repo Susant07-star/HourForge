@@ -1046,7 +1046,6 @@ function renderTableView() {
 // Export & Import Backup Logic
 document.getElementById('btnExport').addEventListener('click', exportBackup);
 document.getElementById('importFile').addEventListener('change', importBackup);
-document.getElementById('btnDisconnectBackup').addEventListener('click', disconnectBackup);
 
 function exportBackup() {
     // 1) Export Core Study Data (only active items)

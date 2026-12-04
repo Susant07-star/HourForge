@@ -15,7 +15,6 @@ const ASSETS = [
     './css/layout.css',
     './css/overrides.css',
     './js/config.js',
-    './js/utils.js',
     './js/store.js',
     './js/supabase.js',
     './js/ui.js',
